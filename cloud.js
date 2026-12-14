@@ -41,12 +41,37 @@ async function connectFirebase(){
      const folder=await deadline(store.listAll(store.ref(storage,id)))
      const files=folder.items.filter(f=>!f.name.startsWith('~$')&&/\.(txt|docx)$/i.test(f.name))
      if(!files.length)throw Error('這個資料夾沒有 Word 或 TXT 文件。')
-     const data=await parseBank(files,f=>store.getBytes(f))
+     const data=await parseBank(files,f=>downloadDocument(store,f),18000)
      if(uid!==session.currentUser?.uid)throw Error('帳號已變更，請重新整理。')
      if(data.length&&!data.incomplete)cache.set(key,{data,report:$('report').textContent})
      return data
    }
  }
+}
+async function downloadDocument(store,file){
+ // Never log, persist or display the signed URL.
+ let url
+ try{
+   url=await deadline(store.getDownloadURL(file),6500)
+ }catch(error){
+   if(error.code==='storage/unauthorized')throw error
+   if(error.code==='storage/no-download-url')return store.getBytes(file)
+   throw Object.assign(Error(),{reason:'取得下載連結失敗（'+(error.code||'逾時')+'）'})
+ }
+ const controller=new AbortController()
+ const timer=setTimeout(()=>controller.abort(),10000)
+ try{
+   const response=await fetch(url,{signal:controller.signal,referrerPolicy:'no-referrer',cache:'no-store'})
+   if(!response.ok)throw Object.assign(Error(),{reason:'下載失敗 HTTP '+response.status})
+   return await response.arrayBuffer()
+ }catch(error){
+   if(error.reason)throw error
+   try{return await deadline(store.getBytes(file),3500)}
+   catch(fallback){
+     if(fallback.code==='storage/unauthorized')throw fallback
+     throw Object.assign(Error(),{reason:controller.signal.aborted?'下載逾時':'瀏覽器無法讀取檔案，請檢查 Storage CORS 或網路'})
+   }
+ }finally{clearTimeout(timer)}
 }
 function deadline(request,ms=8000){
  let timer
@@ -80,7 +105,7 @@ async function parseBank(files,download,ms=8000){
    }catch(e){
      const reason=e.code==='storage/unauthorized'?'無讀取權限':
        e.code==='storage/retry-limit-exceeded'||e.message.includes('逾時')?'下載逾時':'讀取失敗'
-     notes.push(file.name+' '+reason)
+     notes.push(file.name+' '+(e.reason||reason))
    }finally{
      pending.delete(file.name)
      done++
@@ -96,6 +121,6 @@ async function parseBank(files,download,ms=8000){
  const duplicate=rows.filter(q=>q.status==='duplicate').length
  const conflict=rows.filter(q=>q.status==='conflict').length
  for(const q of valid)q.id=Quiz.identity(q)
- $('report').textContent=[valid.length+' 題可練習','重複 '+duplicate,'答案衝突 '+conflict,'其他異常 '+(rows.length-valid.length-duplicate-conflict),...notes].join(' · ')
+ $('report').textContent=notes.length===files.length?notes.join(' · '):[valid.length+' 題可練習','重複 '+duplicate,'答案衝突 '+conflict,'其他異常 '+(rows.length-valid.length-duplicate-conflict),...notes].join(' · ')
  return valid
 }

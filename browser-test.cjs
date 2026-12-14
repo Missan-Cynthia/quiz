@@ -28,7 +28,7 @@ async function test(names){
  check(usable.incomplete&&usable.length===4&&$('report').textContent.includes('0.txt 下載逾時'),'partial timeout')
  if(names.length){
    const start=performance.now()
-   const result=await parseBank(names.map((name,i)=>({name,i})),async f=>(await fetch('/fixture/'+f.i)).arrayBuffer())
+   const result=await parseBank(names.map((name,i)=>({name,i})),f=>downloadDocument({getDownloadURL:async item=>'/fixture/'+item.i},f))
    const stats=$('report').textContent
    check(result.every(q=>q.explanation&&Object.keys(q.options).length===4)&&result.length>=310,stats)
    return 'PASS '+stats+' '+Math.round(performance.now()-start)+'ms'
