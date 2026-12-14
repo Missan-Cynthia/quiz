@@ -113,10 +113,48 @@ function gridSections(lines){
  }
  return result
 }
+function combinedSections(lines){
+ const boundary=lines.findIndex(v=>/^(?:正確)?答案(?:與|及|和)(?:詳解|解析)\s*:?$/.test(clean(v)))
+ if(boundary<1)return
+ const heading=/^第[一二三四五六七八九十\d]+部分\s*:\s*(.+)$/
+ const body=[],domains=[]
+ let domain='',started=false
+ for(const v of lines.slice(0,boundary)){
+   const s=clean(v),h=s.match(heading)
+   if(h){domain=h[1];continue}
+   if(number.test(s)){started=true;domains.push(domain)}
+   if(started)body.push(v)
+ }
+ if(!started)return
+ const blocks=split(body.join('\n'),true)
+ const byId=new Map(blocks.map(b=>[b.n,b]))
+ if(byId.size!==blocks.length||blocks.length!==domains.length)return
+ blocks.forEach((b,i)=>b.domain=domains[i])
+ let key
+ const unmatched=[]
+ for(const v of lines.slice(boundary+1)){
+   const s=clean(v)
+   if(!s||heading.test(s))continue
+   const m=s.match(number)
+   if(m){
+     const b=byId.get(Number(m[1]||m[2]||m[3]))
+     key=null
+     if(!b){unmatched.push(v);continue}
+     const answer=s.slice(m[0].length).replace(/^(?:正確答案|答案|Answer)\s*:?\s*/i,'')
+     key={original:[v],lines:['答案：'+answer,'詳解：']}
+     b.keys.push(key)
+   }else if(key){
+     key.original.push(v)
+     key.lines.push(v)
+   }else if(!/^以下/.test(s))unmatched.push(v)
+ }
+ if(unmatched.length)blocks.push({lines:unmatched,keys:[],error:'無法對應詳解題號'})
+ return blocks
+}
 function split(raw,bodyOnly=false){
  const lines=raw.split(/\r?\n/)
  if(!bodyOnly){
-   const sections=gridSections(lines)||splitSections(lines)
+   const sections=combinedSections(lines)||gridSections(lines)||splitSections(lines)
    if(sections)return sections
  }
  const blocks=[], keys=new Map(), extra=[], seen=new Set()
@@ -207,7 +245,7 @@ function parse(b){
  }
  function line(s){
    if(!s)return
-   const t=s.match(/^[【[(]?(單選題?|複選題?|多選題?|是非題?|判斷題?)[】\])]?\s*:?\s*/)
+   const t=s.match(/^[【[(]?(單選題?|複選題?|多選題?|是非題?|判斷題|判斷(?=[】\]):]))[】\])]?\s*:?\s*/)
    if(t&&mode==='stem'){fields.type=t[1];s=s.slice(t[0].length)}
    for(const part of s.split(/\s+(?=(?:答案解析|解析|詳解|Explanation|答案|正確答案|Answer|難度|領域)\s*:)/i)){
      if(label.test(part)||['answer','after','explanation'].includes(mode))read(part)

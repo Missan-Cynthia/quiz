@@ -43,3 +43,8 @@ assert.equal(parse(sections.replace('｜答案：B','｜答案：A'))[0].status,
 assert.equal(parse(sections.replace('\nB\nA\n','\nA\n')).at(-1).status,'invalid')
 assert.equal(parse(paired[0].raw)[0].explanation,paired[0].explanation)
 console.log('Separate answer and explanation sections passed')
+const combined=parse('模擬試題\n第一部分：基礎\n1. 題一\nA. 甲\nB. 乙\n第二部分：應用\n2. 題二\nA. 丙\nB. 丁\n答案與詳解\n以下說明\n第二部分：應用\n2. 答案 A\nA：正確。B：錯。\n第一部分：基礎\n1. 答案 B\nA：錯。B：正確。')
+assert.deepEqual(combined.map(q=>[q.status,q.answer,q.domain,q.explanation]),[['ok','B','基礎','A:錯。B:正確。'],['ok','A','應用','A:正確。B:錯。']])
+const [verb]=parse('150. 判斷 AI 表現？\nA. 甲 B. 乙 C. 丙 D. 丁\n答案：A')
+assert.equal(verb.type,'單選題')
+assert.ok(verb.stem.startsWith('判斷 AI'))
