@@ -16,11 +16,22 @@ async function test(names){
  client={uid:'fixture',list:async()=>['甲','乙'].map(id=>({id,name:id})),questions:async id=>[{id:'one',stem:id,type:'單選題',options:{A:'a',B:'b'},answer:'B'}]}
  await readCloud(listBanks)
  check(!document.querySelector('input[type=file]'),'read only')
+ const samples=Array.from({length:5},(_,i)=>({name:i+'.txt',i}))
+ let started=0
+ const partial=parseBank(samples,f=>{
+   started++
+   if(!f.i)return new Promise(()=>{})
+   return new TextEncoder().encode('1. 題目'+f.i+'\nA. 甲 B. 乙\n答案：B')
+ },100)
+ check(started===5,'parallel')
+ const usable=await partial
+ check(usable.incomplete&&usable.length===4&&$('report').textContent.includes('0.txt 下載逾時'),'partial timeout')
  if(names.length){
+   const start=performance.now()
    const result=await parseBank(names.map((name,i)=>({name,i})),async f=>(await fetch('/fixture/'+f.i)).arrayBuffer())
    const stats=$('report').textContent
    check(result.every(q=>q.explanation&&Object.keys(q.options).length===4)&&result.length>=310,stats)
-   return 'PASS '+stats
+   return 'PASS '+stats+' '+Math.round(performance.now()-start)+'ms'
  }
  for(const card of ['甲','乙']){
    const el=[...$('banks').children].find(e=>e.firstChild.textContent===card)

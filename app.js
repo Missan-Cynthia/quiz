@@ -154,9 +154,10 @@ function renderBanks(){
    const row=element('article','',list)
    row.className='bar'
    element('h2',name,row)
-   const button=element('button',selected===id?'已選取':'選擇',row)
+   const retry=selected===id&&bank.incomplete
+   const button=element('button',retry?'重試讀取':selected===id?'已選取':'選擇',row)
    button.className=selected===id?'push active':'push'
-   button.disabled=busy||selected===id
+   button.disabled=busy||(selected===id&&!retry)
    button.onclick=action
  }
  if(localBank.length)card('local','本機題庫',()=>selectBank('local',localBank))
@@ -164,7 +165,7 @@ function renderBanks(){
    const key=JSON.stringify([client.uid,item.id])
    card(key,item.name,()=>readCloud(async()=>{
      const data=await client.questions(item.id)
-     if(!data.length)throw Error('此題庫尚無題目。')
+     if(!data.length)throw Error(data.incomplete?'文件讀取失敗，請查看下方原因並重試。':'沒有可練習的題目。')
      if(data.some(q=>!q.stem||!q.type||!q.answer||!q.options||Array.isArray(q.options)))throw Error('題目格式不符，請確認題庫欄位。')
      for(const q of data){
        q.storageKey=JSON.stringify(['quizMistake',key,q.id])
@@ -177,7 +178,7 @@ function renderBanks(){
 }
 function selectBank(key,data){
  selected=key;bank=data;round=[];review=null
- $('cloudState').textContent='已選取題庫，可以開始刷題。'
+ $('cloudState').textContent=data.incomplete?'部分文件未載入，可先開始刷題或重試讀取。':'已選取題庫，可以開始刷題。'
  renderBanks();count()
 }
 async function readCloud(action){
