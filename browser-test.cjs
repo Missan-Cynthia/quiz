@@ -47,6 +47,16 @@ async function test(names){
    returnToBanks()
    returnToBanks()
  }
+ for(const page of ['play','book']){
+   client.uid='fixture'
+   client.logout=async()=>{client.uid=null}
+   await readCloud(listBanks)
+   await $('banks').firstChild.lastChild.onclick()
+   $(page).click()
+   check(document.querySelector('nav #logout')&&!$('logout').hidden,'logout button')
+   await $('logout').onclick()
+   check(!$('selector').hidden&&!$('login').hidden&&$('logout').hidden&&!$('stem').textContent&&!$('mistakes').childElementCount,'logout '+page)
+ }
  return 'PASS'
 }
 const server=http.createServer((req,res)=>{

@@ -194,7 +194,7 @@ async function readCloud(action){
    }
    await action()
  }catch(e){
-   $('cloudState').textContent=e.code==='storage/unauthorized'?'沒有題庫讀取權限，請確認 Storage 規則與登入帳號。':
+   $('cloudState').textContent=e.code==='storage/unauthorized'?'此帳號已登入，但沒有題庫讀取權限。請確認 Storage 規則允許此帳號的 UID。':
      e.code==='storage/retry-limit-exceeded'?'讀取逾時，請檢查網路和 Storage 的 CORS 設定。':
      e.code?.startsWith('auth/')?'登入失敗，請確認刷題帳號及密碼。':e.message
  }finally{
@@ -227,13 +227,16 @@ $('login').onsubmit=e=>{
  })
 }
 $('logout').onclick=()=>readCloud(async()=>{
+ screen('selector')
  await client.logout()
  available=[]
  selectBank('local',localBank)
  $('login').reset()
  $('mistakes').replaceChildren()
  $('stem').textContent=$('opts').textContent=$('feedback').textContent=''
- $('cloudState').textContent='已登出 Firebase。'
+ $('retry').onclick=null
+ $('summary').textContent=''
+ $('cloudState').textContent='已登出。'
 })
 
 let activeUid
