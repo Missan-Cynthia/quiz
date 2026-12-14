@@ -97,7 +97,7 @@ function start(list){
  $('mode').textContent=review?'錯題複習':'開始刷題'
  question()
 }
-$('home').onclick=()=>screen('importer')
+$('home').onclick=()=>screen('selector')
 $('play').onclick=()=>start(null)
 $('book').onclick=notebook
 const current=()=>round[position]

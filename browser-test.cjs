@@ -5,6 +5,11 @@ const fixtures=process.argv.slice(2)
 async function test(names){
  const check=(x,m)=>{if(!x)throw Error(m)}
  await ready
+ function returnToBanks(){
+   $('home').click()
+   check($('selector').getClientRects().length&&$('home').classList.contains('active')&&$('practice').hidden&&$('notebook').hidden,'題庫頁未顯示')
+ }
+ returnToBanks()
  check(!$('paste')&&!$('files')&&!$('source')&&$('home').textContent==='選擇題庫','html')
  await initialized
  check(client&&!client.uid&&!$('login').hidden,'Firebase init: '+$('cloudState').textContent)
@@ -25,7 +30,11 @@ async function test(names){
    $('opts').firstChild.firstChild.click()
    await $('grade').onclick()
    check(current().mistake.count===1,'wrong')
-   $('home').click()
+   returnToBanks()
+   $('book').click()
+   check(!$('notebook').hidden,'錯題本未顯示')
+   returnToBanks()
+   returnToBanks()
  }
  return 'PASS'
 }
