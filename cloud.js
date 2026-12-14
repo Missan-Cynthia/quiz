@@ -1,0 +1,34 @@
+// Firebase Console → 專案設定 → 一般 → Web 應用程式
+const firebaseConfig = {
+  projectId: 'good-habits-alarm',
+  authDomain: 'good-habits-alarm.firebaseapp.com',
+  apiKey: '',
+  appId: ''
+}
+async function connectFirebase(){
+ const config=firebaseConfig
+ if(!config.apiKey)throw Error('尚未設定 Firebase 連線，目前可使用本機題庫。')
+ const base='https://www.gstatic.com/firebasejs/12.7.0/firebase-'
+ const [app,auth,store]=await Promise.all(['app','auth','firestore'].map(name=>import(base+name+'.js')))
+ const instance=app.initializeApp(config)
+ const session=auth.getAuth(instance)
+ const db=store.getFirestore(instance)
+ await session.authStateReady()
+ function path(...parts){
+   return store.collection(db,'quizUsers',session.currentUser.uid,'banks',...parts)
+ }
+ return {
+   get uid(){return session.currentUser?.uid},
+   login:(email,password)=>auth.signInWithEmailAndPassword(session,email,password),
+   logout:()=>auth.signOut(session),
+   async list(){
+     const snapshot=await store.getDocsFromServer(path())
+     return snapshot.docs.map(d=>({id:d.id,name:d.data().name||d.id}))
+   },
+   async questions(id){
+     const snapshot=await store.getDocsFromServer(path(id,'questions'))
+     return snapshot.docs.map(d=>({...d.data(),id:d.id}))
+   }
+ }
+}
+
