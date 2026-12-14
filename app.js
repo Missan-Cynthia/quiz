@@ -6,6 +6,7 @@ opening.onerror=()=>$('msg').textContent='無法開啟本機題庫，請檢查�
 const ready=new Promise(resolve=>opening.onsuccess=async()=>{
  db=opening.result
  localBank=await loadBank()
+ $('localCopy').hidden=!localBank.length
  if(selected==="local")bank=localBank
  renderBanks()
  count()
@@ -183,18 +184,25 @@ function selectBank(key,data){
 async function readCloud(action){
  if(busy)return
  busy=true;count();renderBanks()
- $('cloud').disabled=$('logout').disabled=true
+ $('signin').disabled=$('uploadFields').disabled=$('cloud').disabled=$('logout').disabled=true
  $('cloudState').textContent='讀取中…'
  try{
-   client??=await connectFirebase()
+   if(!client){
+     client=await connectFirebase()
+     client.observe(uid=>{if(!busy&&uid!==activeUid)location.reload()})
+   }
    await action()
  }catch(e){
    $('cloudState').textContent=e.code==='permission-denied'?'無權讀取題庫，請確認 Firestore 規則。':
      e.code?.startsWith('auth/')?'登入失敗，請確認刷題帳號及密碼。':e.message
  }finally{
    busy=false
-   $('logout').hidden=!client?.uid
-   $('cloud').disabled=$('logout').disabled=false
+   activeUid=client?.uid
+   $('login').hidden=!!activeUid
+   $('manage').hidden=$('logout').hidden=!activeUid
+   $('who').textContent=activeUid?'登入帳號 · '+client.email:''
+   $('cloud').textContent=activeUid?'重新整理題庫':'重新連線'
+   $('signin').disabled=$('uploadFields').disabled=$('cloud').disabled=$('logout').disabled=false
    renderBanks();count()
  }
 }
@@ -202,8 +210,11 @@ async function listBanks(){
  $('login').hidden=!!client.uid
  if(!client.uid){$('cloudState').textContent='請先登入刷題帳號。';return}
  available=await client.list()
+ $('known').replaceChildren()
+ for(const item of available)element('option',item.name,$('known')).value=item.name
  if(selected!=='local')selectBank('local',localBank)
- $('cloudState').textContent=available.length?'請選擇雲端題庫。':'這個帳號尚無雲端題庫。'
+ $('cloudState').textContent=available.length?'請選擇雲端題庫。':'尚無雲端題庫，請上傳第一份考題。'
+ $('uploadPanel').open=!available.length
 }
 $('cloud').onclick=()=>readCloud(listBanks)
 $('login').onsubmit=e=>{
@@ -211,13 +222,15 @@ $('login').onsubmit=e=>{
  const account=$('account').value.trim()
  const password=$('password').value
  $('password').value=''
- readCloud(async()=>{
+ return readCloud(async()=>{
    await client.login(account.includes('@')?account:account+'@quiz.app',password)
    await listBanks()
  })
 }
 $('logout').onclick=()=>readCloud(async()=>{
  await client.logout()
+ resetUpload()
+ $('known').replaceChildren()
  available=[]
  selectBank('local',localBank)
  $('login').reset()
@@ -226,3 +239,66 @@ $('logout').onclick=()=>readCloud(async()=>{
  $('cloudState').textContent='已登出 Firebase。'
 })
 
+let activeUid,pending=[]
+function resetUpload(){
+ pending=[]
+ $('docs').value=$('bankName').value=$('report').textContent=''
+ $('confirmUpload').disabled=true
+}
+function previewUpload(rows){
+ Quiz.check(rows,[])
+ pending=rows.filter(q=>q.status==='ok')
+ const conflicts=rows.filter(q=>q.status==='conflict').length
+ $('report').textContent='可上傳 '+pending.length+' 題，衝突 '+conflicts+' 題，其餘重複或格式不完整 '+(rows.length-pending.length-conflicts)+' 題。'
+ $('confirmUpload').disabled=!pending.length
+}
+$('localCopy').onclick=()=>{
+ $('docs').value=''
+ previewUpload(localBank.map(q=>({...q})))
+}
+$('docs').onchange=async()=>{
+ const files=Array.from($('docs').files)
+ const uid=activeUid
+ pending=[]
+ $('confirmUpload').disabled=true
+ $('uploadFields').disabled=$('logout').disabled=$('cloud').disabled=true
+ try{
+   const rows=[]
+   for(const file of files){
+     $('report').textContent='解析中 · '+file.name
+     const raw=/\.docx$/i.test(file.name)?await word(await file.arrayBuffer()):await file.text()
+     if(raw.includes('\uFFFD'))throw Error('無法辨識文字編碼，請選擇 UTF-8 文件。')
+     const blocks=Quiz.split(raw)
+     for(let i=0;i<blocks.length;i+=50){
+       rows.push(...blocks.slice(i,i+50).map(Quiz.parse))
+       await new Promise(resolve=>setTimeout(resolve,0))
+     }
+   }
+   if(uid===client.uid)previewUpload(rows)
+ }catch(e){$('report').textContent='解析失敗 · '+e.message}
+ finally{$('uploadFields').disabled=$('logout').disabled=$('cloud').disabled=false}
+}
+$('confirmUpload').onclick=()=>readCloud(async()=>{
+ const name=$('bankName').value.trim()
+ if(!name)throw Error('請填寫題庫名稱。')
+ if(!activeUid||client.uid!==activeUid)throw Error('帳號已變更，請重新登入。')
+ await listBanks()
+ const matches=available.filter(item=>item.name===name)
+ if(matches.length>1)throw Error('存在多個同名題庫，請改用新名稱。')
+ const id=matches[0]?.id
+ const existing=id?await client.questions(id):[]
+ Quiz.check(pending,existing)
+ const fresh=pending.filter(q=>q.status==='ok')
+ const skipped=pending.length-fresh.length
+ const conflicts=pending.filter(q=>q.status==='conflict').length
+ const progress=n=>$('report').textContent='已上傳 '+n+' / '+fresh.length+' 題'
+ if(fresh.length){
+   progress(0)
+   await client.upload(id,name,fresh,progress)
+ }
+ resetUpload()
+ await listBanks()
+ $('uploadPanel').open=false
+ $('cloudState').textContent=name+' · 已新增 '+fresh.length+' 題，略過重複 '+(skipped-conflicts)+' 題、衝突 '+conflicts+' 題。請選擇題庫開始刷題。'
+})
+const initialized=readCloud(listBanks)

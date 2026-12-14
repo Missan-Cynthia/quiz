@@ -21,6 +21,8 @@ async function connectFirebase(){
  }
  return {
    get uid(){return session.currentUser?.uid},
+   get email(){return session.currentUser?.email},
+   observe:fn=>auth.onAuthStateChanged(session,user=>fn(user?.uid)),
    login:(email,password)=>auth.signInWithEmailAndPassword(session,email,password),
    logout:()=>auth.signOut(session),
    async list(){
@@ -30,6 +32,22 @@ async function connectFirebase(){
    async questions(id){
      const snapshot=await store.getDocsFromServer(path(id,'questions'))
      return snapshot.docs.map(d=>({...d.data(),id:d.id}))
+   },
+   async upload(id,name,rows,progress){
+     const ref=id?store.doc(path(),id):store.doc(path())
+     const target=store.collection(ref,'questions')
+     for(let i=0;i<rows.length;i+=100){
+       const batch=store.writeBatch(db)
+       if(i===0&&!id)batch.set(ref,{name})
+       const group=rows.slice(i,i+100)
+       for(const q of group){
+         const {stem,type,answer,options,explanation='',domain='',difficulty=''}=q
+         batch.set(store.doc(target),{stem,type,answer,options,explanation,domain,difficulty})
+       }
+       await batch.commit()
+       progress(i+group.length)
+     }
+     return ref.id
    }
  }
 }

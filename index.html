@@ -21,17 +21,29 @@ nav{height:auto;min-height:76px;padding:8px 0}
 <main>
 <p id="msg" role="status"></p>
 <section id="selector">
-<div class="bar"><h1>選擇題庫</h1><button class="primary push" id="cloud">直接讀取 Firebase</button></div>
-<form id="login" hidden><article>
+<div class="bar"><h1>選擇題庫</h1><button class="push" id="cloud">重新連線</button></div>
+<form id="login" method="post"><article>
 <h2>登入刷題帳號</h2>
 <div class="bar"><label>帳號 <input id="account" required autocomplete="username" placeholder="帳號或完整 Email"></label>
 <label>密碼 <input type="password" id="password" required autocomplete="current-password"></label>
-<button class="primary">登入並讀取</button></div>
+<button class="primary" id="signin" disabled>登入並讀取</button></div>
 </article></form>
 <p id="cloudState" role="status"></p>
+<section hidden id="manage">
+<p id="who"></p>
+<details id="uploadPanel"><summary>＋ 上傳考題</summary>
+<fieldset id="uploadFields">
+<div class="bar"><label>題庫名稱 <input id="bankName" list="known" placeholder="新增或選擇既有題庫" maxlength="80"></label><datalist id="known"></datalist></div>
+<p>同名題庫只追加新題。只上傳解析後的題目，Word 原檔留在裝置上。</p>
+<input id="docs" type="file" multiple accept=".docx,.txt" aria-label="選擇考題文件">
+<button hidden id="localCopy">從本機題庫匯入</button>
+<p id="report" role="status"></p>
+<button class="primary" id="confirmUpload" disabled>確認上傳</button>
+</fieldset></details>
+</section>
 <div id="banks"></div>
 <button hidden id="logout">登出 Firebase</button>
 </section><section hidden id="notebook"><div class="bar"><h1>錯題本</h1><button id="retry" class="primary push">只練錯題</button></div><p id="summary"></p><div id="mistakes"></div></section>
 <section hidden id="practice"><h1 id="mode">開始刷題</h1><article><p id="meta"></p><pre id="stem"></pre><div id="opts"></div><button id="grade" class="primary">核對答案</button><pre id="feedback"></pre><button id="next" hidden>下一題</button></article></section>
-</main><script src="cloud.js"></script><script src="app.js"></script></html>
+</main><script src="parser.js?v=5"></script><script src="word.js?v=5"></script><script src="cloud.js?v=5"></script><script src="app.js?v=5"></script></html>
 
