@@ -75,10 +75,48 @@ function splitSections(lines){
  if(unmatched.length)blocks.push({lines:unmatched,keys:[],error:'答案或詳解無法安全對應題號，請核對筆數'})
  return blocks
 }
+// Flattened Word answer grids: each range cell is followed by its answers.
+function gridSections(lines){
+ const headers=[]
+ lines.forEach((v,i)=>{
+   if(/^(?:選擇題|第\d+[–~-]\d+題)答案$/.test(clean(v))&&/^題號/.test(clean(lines[i+1]||'')))headers.push(i)
+ })
+ if(!headers.length)return
+ const result=[]
+ let start=0
+ const range=/^.+\(第\d+[–~-]\d+題\)$/
+ for(const h of headers){
+   const d=lines.findIndex((v,i)=>i>h&&/^(?:第\d+[–~-]\d+題)?詳解$/.test(clean(v)))
+   if(d<0)return
+   const keys=[]
+   for(let i=h+1;i<d;i++){
+     const m=clean(lines[i]).match(/^(\d+)[–~-](\d+)$/)
+     if(!m)continue
+     const length=Number(m[2])-Number(m[1])+1
+     const cells=lines.slice(i+1,i+1+length).map(clean)
+     if(length<1||length>100||cells.length!==length||cells.some(c=>!/^[A-H]+$/.test(c)))throw Error('答案表欄數與題號範圍不符')
+     cells.forEach((c,j)=>keys.push((Number(m[1])+j)+'. '+c))
+     i+=length
+   }
+   if(!keys.length)return
+   const body=lines.slice(start,h)
+   const first=body.findIndex(v=>number.test(clean(v)))
+   if(first<0)return
+   const from=first&&range.test(clean(body[first-1]))?first-1:first
+   const end=lines.findIndex((v,i)=>i>d&&/^(?:增補|補充)題庫/.test(clean(v)))
+   const details=lines.slice(d+1,end<0?undefined:end).filter(v=>!range.test(clean(v)))
+     .map(v=>clean(v).replace(/^(\d+):\s*([A-H]+)$/,'第$1題:答案 $2'))
+   const section=splitSections([...body.slice(from),'答案',...keys,'詳解',...details])
+   if(!section)return
+   result.push(...section)
+   start=end<0?lines.length:end
+ }
+ return result
+}
 function split(raw,bodyOnly=false){
  const lines=raw.split(/\r?\n/)
  if(!bodyOnly){
-   const sections=splitSections(lines)
+   const sections=gridSections(lines)||splitSections(lines)
    if(sections)return sections
  }
  const blocks=[], keys=new Map(), extra=[], seen=new Set()
