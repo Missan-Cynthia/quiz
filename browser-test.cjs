@@ -6,7 +6,7 @@ async function test(){
  await ready
  check(!$('paste')&&!$('files')&&!$('source')&&$('home').textContent==='選擇題庫','html')
  await readCloud(listBanks)
- check($('cloudState').textContent.includes('尚未設定'),'config')
+ check(client&&!client.uid&&!$('login').hidden,'Firebase init: '+$('cloudState').textContent)
  client={uid:'fixture',list:async()=>['甲','乙'].map(id=>({id,name:id})),questions:async id=>[{id:'one',stem:id,type:'單選題',options:{A:'a',B:'b'},answer:'B'}]}
  await readCloud(listBanks)
  for(const card of ['甲','乙']){

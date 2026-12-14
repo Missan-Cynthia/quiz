@@ -2,13 +2,15 @@
 const firebaseConfig = {
   projectId: 'good-habits-alarm',
   authDomain: 'good-habits-alarm.firebaseapp.com',
-  apiKey: '',
-  appId: ''
+  apiKey: 'AIzaSyAUGE6Olt6UKYuJOO5XZH_mP56XsniV0Fo',
+  storageBucket: 'good-habits-alarm.firebasestorage.app',
+  messagingSenderId: '193168297950',
+  appId: '1:193168297950:web:6ac511401e934db3ab974f'
 }
 async function connectFirebase(){
  const config=firebaseConfig
  if(!config.apiKey)throw Error('尚未設定 Firebase 連線，目前可使用本機題庫。')
- const base='https://www.gstatic.com/firebasejs/12.7.0/firebase-'
+ const base='https://www.gstatic.com/firebasejs/13.5.0/firebase-'
  const [app,auth,store]=await Promise.all(['app','auth','firestore'].map(name=>import(base+name+'.js')))
  const instance=app.initializeApp(config)
  const session=auth.getAuth(instance)
