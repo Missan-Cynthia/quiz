@@ -13,7 +13,7 @@ async function test(names){
  check(!$('paste')&&!$('files')&&!$('source')&&$('home').textContent==='選擇題庫','html')
  await initialized
  check(client&&!client.uid&&!$('login').hidden,'Firebase init: '+$('cloudState').textContent)
- client={uid:'fixture',list:async()=>['甲','乙'].map(id=>({id,name:id})),questions:async id=>[{id:'one',stem:id,type:'單選題',options:{A:'a',B:'b'},answer:'B'}]}
+ client={uid:'fixture',email:'123456@quiz.app',list:async()=>['甲','乙'].map(id=>({id,name:id})),questions:async id=>[{id:'one',stem:id,type:'單選題',options:{A:'a',B:'b'},answer:'B'}]}
  await readCloud(listBanks)
  check(!document.querySelector('input[type=file]'),'read only')
  const samples=Array.from({length:5},(_,i)=>({name:i+'.txt',i}))
@@ -53,8 +53,10 @@ async function test(names){
    await readCloud(listBanks)
    await $('banks').firstChild.lastChild.onclick()
    $(page).click()
+   check(document.querySelector('nav #who').textContent.includes(client.email)&&document.documentElement.scrollWidth<=innerWidth,'account layout')
    check(document.querySelector('nav #logout')&&!$('logout').hidden,'logout button')
    await $('logout').onclick()
+   check(!document.querySelector('nav #who').textContent,'clear account')
    check(!$('selector').hidden&&!$('login').hidden&&$('logout').hidden&&!$('stem').textContent&&!$('mistakes').childElementCount,'logout '+page)
  }
  return 'PASS'
@@ -74,7 +76,7 @@ const server=http.createServer((req,res)=>{
 let chrome
 function finish(msg){console.log(msg);chrome?.kill();server.close();process.exit(msg.startsWith('PASS')?0:1)}
 server.listen(0,'127.0.0.1',()=>{
- chrome=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--no-first-run','--disable-background-networking','--user-data-dir='+dir,'http://127.0.0.1:'+server.address().port],{windowsHide:true,stdio:'ignore'})
+ chrome=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless','--window-size='+(process.env.TEST_WIDTH||1100)+',800','--no-first-run','--disable-background-networking','--user-data-dir='+dir,'http://127.0.0.1:'+server.address().port],{windowsHide:true,stdio:'ignore'})
  chrome.on('error',e=>finish(String(e)))
  setTimeout(()=>finish('Browser timeout'),35000)
 })
